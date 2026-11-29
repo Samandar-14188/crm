@@ -20,6 +20,11 @@ export const metadata: Metadata = {
   title: "EduCRM — O'quv markaz boshqaruv tizimi",
   description:
     "O'quv markazlar uchun Multi-tenant SaaS CRM/ERP tizimi",
+  appleWebApp: {
+    capable: true,
+    title: "EduCRM",
+    statusBarStyle: "default",
+  },
 };
 
 export default function RootLayout({

@@ -54,14 +54,6 @@ export default function LoginPage() {
   const [isSubscriptionError, setIsSubscriptionError] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleDemoFill = () => {
-    setPhone("+998901234567");
-    setPassword("123456");
-    setError("");
-    setIsSubscriptionError(false);
-    toast.success("Demo (Owner) ma'lumotlari to'ldirildi");
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -297,29 +289,6 @@ export default function LoginPage() {
                 {!loading && <ArrowRight className="h-4 w-4" />}
               </Button>
             </form>
-
-            <div className="mt-6 border-t border-border pt-5">
-              <div className="flex flex-col items-center justify-between gap-2.5 rounded-xl border border-dashed border-border bg-muted/40 p-3 sm:flex-row">
-                <div className="text-center sm:text-left">
-                  <p className="text-xs font-medium text-foreground">
-                    Sinov hisobi mavjud
-                  </p>
-                  <p className="text-[11px] text-muted-foreground tabular-nums">
-                    +998901234567 • Owner
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDemoFill}
-                  className="shrink-0 gap-1.5 text-xs font-semibold"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-[#F5B800]" />
-                  Demo (Owner) to&apos;ldirish
-                </Button>
-              </div>
-            </div>
           </div>
         </div>
       </div>
