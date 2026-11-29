@@ -230,7 +230,7 @@ export function ResetOwnerPasswordModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-primary" />
-            <span>Direktor (OWNER) parolini tiklash</span>
+            <span>Direktor parolini tiklash</span>
           </DialogTitle>
           <DialogDescription>
             {tenant ? `${tenant.name} markazi direktori uchun yangi parol belgilang.` : ""}
@@ -298,7 +298,7 @@ function ResetOwnerPasswordForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm space-y-1">
         <p className="font-semibold">
-          {tenant.owner?.fullName ?? "OWNER topilmadi"}
+          {tenant.owner?.fullName ?? "Direktor topilmadi"}
         </p>
         <p className="text-xs text-muted-foreground font-mono">
           {tenant.owner?.phone ?? "Telefon kiritilmagan"}

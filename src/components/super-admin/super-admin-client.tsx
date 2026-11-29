@@ -41,6 +41,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -169,7 +170,7 @@ export function SuperAdminClient({
       />
 
       {/* 4 Platform KPI Cards */}
-      <StaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StaggerGrid className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StaggerItem>
           <Card className="h-full transition-shadow hover:shadow-md">
           <CardContent className="p-4">
@@ -650,11 +651,10 @@ function CreateTenantForm({
           </div>
           <div className="space-y-1">
             <Label htmlFor="tn-own-phone">Telefon</Label>
-            <Input
+            <PhoneInput
               id="tn-own-phone"
-              placeholder="+998901234567"
               value={ownerPhone}
-              onChange={(e) => setOwnerPhone(e.target.value)}
+              onChange={setOwnerPhone}
               required
             />
           </div>

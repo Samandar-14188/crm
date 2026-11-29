@@ -35,7 +35,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
+import { StudentProfileDrawer } from "@/components/students/student-profile-drawer";
 import {
   Select,
   SelectContent,
@@ -95,6 +97,7 @@ export function StudentsClient({
   const [createOpen, setCreateOpen] = useState(false);
   const [editStudent, setEditStudent] = useState<StudentRow | null>(null);
   const [enrollStudent, setEnrollStudent] = useState<StudentRow | null>(null);
+  const [drawerStudent, setDrawerStudent] = useState<StudentRow | null>(null);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
   const canManage = userRole !== "TEACHER";
@@ -201,78 +204,114 @@ export function StudentsClient({
       />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="transition-shadow hover:shadow-md">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <Card
+          onClick={() => {
+            setStatusFilter("ALL");
+            setDebtorsOnly(false);
+          }}
+          className={cn(
+            "cursor-pointer transition-all hover:shadow-md",
+            statusFilter === "ALL" && !debtorsOnly && "ring-2 ring-primary/40 border-primary/50"
+          )}
+        >
+          <CardContent className="p-3.5 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-muted-foreground">
                 Jami o&apos;quvchilar
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
+              <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-400">
                 <Users className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums">
+            <p className="mt-2 text-xl sm:text-2xl font-bold tracking-tight tabular-nums">
               {data.students.length}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-              {telegramCount} tasida Telegram bot ulangan
+            <p className="mt-1 text-[11px] sm:text-xs text-muted-foreground tabular-nums truncate">
+              {telegramCount} tasida Telegram ulangan
             </p>
           </CardContent>
         </Card>
 
-        <Card className="transition-shadow hover:shadow-md">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+        <Card
+          onClick={() => {
+            setStatusFilter("ACTIVE");
+            setDebtorsOnly(false);
+          }}
+          className={cn(
+            "cursor-pointer transition-all hover:shadow-md",
+            statusFilter === "ACTIVE" && !debtorsOnly && "ring-2 ring-emerald-500/40 border-emerald-500/50"
+          )}
+        >
+          <CardContent className="p-3.5 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-muted-foreground">
                 Faol o&apos;quvchilar
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
+            <p className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-emerald-600 tabular-nums dark:text-emerald-400">
               {activeCount}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-[11px] sm:text-xs text-muted-foreground truncate">
               Darslarga qatnayotganlar
             </p>
           </CardContent>
         </Card>
 
-        <Card className="transition-shadow hover:shadow-md">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+        <Card
+          onClick={() => {
+            setStatusFilter("ALL");
+            setDebtorsOnly(true);
+          }}
+          className={cn(
+            "cursor-pointer transition-all hover:shadow-md",
+            debtorsOnly && "ring-2 ring-destructive/40 border-destructive/50"
+          )}
+        >
+          <CardContent className="p-3.5 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-muted-foreground">
                 Qarzdor o&apos;quvchilar
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-destructive/15 text-destructive">
+              <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-destructive/15 text-destructive">
                 <AlertCircle className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold tracking-tight text-destructive tabular-nums">
+            <p className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-destructive tabular-nums">
               {data.debtorsCount}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-[11px] sm:text-xs text-muted-foreground truncate">
               Balansi manfiy holatdagilar
             </p>
           </CardContent>
         </Card>
 
-        <Card className="transition-shadow hover:shadow-md">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+        <Card
+          onClick={() => {
+            setStatusFilter("FROZEN");
+            setDebtorsOnly(false);
+          }}
+          className={cn(
+            "cursor-pointer transition-all hover:shadow-md",
+            statusFilter === "FROZEN" && !debtorsOnly && "ring-2 ring-amber-500/40 border-amber-500/50"
+          )}
+        >
+          <CardContent className="p-3.5 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-muted-foreground">
                 Muzlatilgan
               </p>
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+              <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
                 <PauseCircle className="h-4 w-4" />
               </div>
             </div>
-            <p className="mt-2 text-2xl font-bold tracking-tight text-amber-600 tabular-nums dark:text-amber-400">
+            <p className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-amber-600 tabular-nums dark:text-amber-400">
               {frozenCount}
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-[11px] sm:text-xs text-muted-foreground truncate">
               Vaqtincha to&apos;xtatilganlar
             </p>
           </CardContent>
@@ -316,7 +355,7 @@ export function StudentsClient({
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {st === "ALL" ? "Barchasi" : st}
+                {st === "ALL" ? "Barchasi" : STATUS_META[st].label}
               </button>
             ))}
           </div>
@@ -393,9 +432,13 @@ export function StudentsClient({
                             <InitialsAvatar name={student.fullName} size="sm" />
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <p className="font-medium truncate">
+                                <button
+                                  type="button"
+                                  onClick={() => setDrawerStudent(student)}
+                                  className="font-medium truncate text-left text-[#0B2545] hover:text-primary hover:underline underline-offset-2 dark:text-white"
+                                >
                                   {student.fullName}
-                                </p>
+                                </button>
                                 {student.hasTelegram && (
                                   <span
                                     title="Telegram bot ulangan"
@@ -565,6 +608,14 @@ export function StudentsClient({
         groups={data.groups}
         onEnrolled={() => router.refresh()}
       />
+
+      {/* O'quvchi profili Drawer */}
+      <StudentProfileDrawer
+        student={drawerStudent}
+        branchId={data.branchId}
+        canManage={canManage}
+        onClose={() => setDrawerStudent(null)}
+      />
     </div>
   );
 }
@@ -714,21 +765,19 @@ function CreateStudentForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="st-phone">Telefon</Label>
-          <Input
+          <PhoneInput
             id="st-phone"
-            placeholder="+998901234567"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={setPhone}
             required
           />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="st-parent-phone">Ota-ona telefoni</Label>
-          <Input
+          <PhoneInput
             id="st-parent-phone"
-            placeholder="+99890..."
             value={parentPhone}
-            onChange={(e) => setParentPhone(e.target.value)}
+            onChange={setParentPhone}
           />
         </div>
       </div>
@@ -747,6 +796,11 @@ function CreateStudentForm({
         <div className="space-y-1.5">
           <Label>Holat</Label>
           <Select
+            items={[
+              { value: "ACTIVE", label: "Faol" },
+              { value: "FROZEN", label: "Muzlatilgan" },
+              { value: "ARCHIVED", label: "Arxiv" },
+            ]}
             value={status}
             onValueChange={(v) =>
               v && setStatus(v as "ACTIVE" | "FROZEN" | "ARCHIVED")
@@ -756,9 +810,9 @@ function CreateStudentForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ACTIVE">ACTIVE</SelectItem>
-              <SelectItem value="FROZEN">FROZEN</SelectItem>
-              <SelectItem value="ARCHIVED">ARCHIVED</SelectItem>
+              <SelectItem value="ACTIVE">Faol</SelectItem>
+              <SelectItem value="FROZEN">Muzlatilgan</SelectItem>
+              <SelectItem value="ARCHIVED">Arxiv</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -951,20 +1005,19 @@ function EditStudentForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="edit-st-phone">Telefon</Label>
-          <Input
+          <PhoneInput
             id="edit-st-phone"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={setPhone}
             required
           />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="edit-st-parent-phone">Ota-ona telefoni</Label>
-          <Input
+          <PhoneInput
             id="edit-st-parent-phone"
-            placeholder="+99890..."
             value={parentPhone}
-            onChange={(e) => setParentPhone(e.target.value)}
+            onChange={setParentPhone}
           />
         </div>
       </div>
@@ -982,6 +1035,11 @@ function EditStudentForm({
         <div className="space-y-1.5">
           <Label>Holat</Label>
           <Select
+            items={[
+              { value: "ACTIVE", label: "Faol" },
+              { value: "FROZEN", label: "Muzlatilgan" },
+              { value: "ARCHIVED", label: "Arxiv" },
+            ]}
             value={status}
             onValueChange={(v) =>
               v && setStatus(v as StudentRow["status"])
@@ -991,9 +1049,9 @@ function EditStudentForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ACTIVE">ACTIVE</SelectItem>
-              <SelectItem value="FROZEN">FROZEN</SelectItem>
-              <SelectItem value="ARCHIVED">ARCHIVED</SelectItem>
+              <SelectItem value="ACTIVE">Faol</SelectItem>
+              <SelectItem value="FROZEN">Muzlatilgan</SelectItem>
+              <SelectItem value="ARCHIVED">Arxiv</SelectItem>
             </SelectContent>
           </Select>
         </div>

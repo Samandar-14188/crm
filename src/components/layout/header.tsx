@@ -18,6 +18,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { BirthdaysWidget } from "@/components/layout/birthdays-widget";
 import { BranchSwitcher } from "@/components/layout/branch-switcher";
 import { CommandSearch } from "@/components/layout/command-search";
+import { getRoleLabel } from "@/lib/format";
 import type { BranchItem } from "@/lib/branch";
 
 interface HeaderProps {
@@ -55,7 +56,7 @@ export function Header({
   return (
     <header className="sticky top-0 z-30 flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-3 border-b border-border bg-white px-3 shadow-2xs sm:px-4 lg:px-6 dark:border-[#1E293B] dark:bg-[#0F172A]">
       {/* Left: Mobile Hamburger + Branch Switcher */}
-      <div className="flex items-center gap-2 min-w-0 shrink-0">
+      <div className="flex items-center gap-2 min-w-0 max-w-[56%] sm:max-w-none">
         <Button
           variant="outline"
           size="icon"
@@ -82,7 +83,7 @@ export function Header({
       </div>
 
       {/* Center: Responsive Search */}
-      <div className="flex flex-1 items-center justify-end sm:justify-center min-w-0 px-0 sm:px-3">
+      <div className="flex flex-1 items-center justify-end gap-2 sm:justify-center min-w-0 px-0 sm:px-3">
         {!isSuperAdmin && <CommandSearch activeBranchId={activeBranchId} />}
       </div>
 
@@ -111,7 +112,7 @@ export function Header({
                 {user.fullName}
               </p>
               <p className="text-[11px] font-medium text-muted-foreground">
-                {user.role}
+                {getRoleLabel(user.role)}
               </p>
             </div>
             <ChevronDown className="hidden md:block h-3.5 w-3.5 text-muted-foreground" />

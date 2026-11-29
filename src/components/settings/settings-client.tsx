@@ -28,6 +28,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -436,7 +438,15 @@ export function SettingsClient({ data, userRole }: SettingsClientProps) {
                           member.role === "OWNER" ? "default" : "outline"
                         }
                       >
-                        {member.role}
+                        {member.role === "SUPER_ADMIN"
+                          ? "Platforma egasi"
+                          : member.role === "OWNER"
+                            ? "Direktor"
+                            : member.role === "ADMIN"
+                              ? "Administrator"
+                              : member.role === "TEACHER"
+                                ? "O'qituvchi"
+                                : member.role}
                       </Badge>
                     </div>
                   </div>
@@ -893,12 +903,10 @@ function CourseForm({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="cr-price">Oylik narxi (so&apos;m)</Label>
-        <Input
+        <MoneyInput
           id="cr-price"
-          type="number"
-          min={1}
           value={price}
-          onChange={(e) => setPrice(e.target.value)}
+          onChange={setPrice}
           required
         />
       </div>
@@ -1077,11 +1085,10 @@ function StaffForm({
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="stf-phone">Telefon</Label>
-          <Input
+          <PhoneInput
             id="stf-phone"
-            placeholder="+998901234567"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={setPhone}
             required
           />
         </div>
@@ -1102,6 +1109,10 @@ function StaffForm({
         <div className="space-y-1.5">
           <Label>Roli</Label>
           <Select
+            items={[
+              { value: "TEACHER", label: "O'qituvchi" },
+              { value: "ADMIN", label: "Administrator" },
+            ]}
             value={role}
             onValueChange={(v) => v && setRole(v as "ADMIN" | "TEACHER")}
           >
@@ -1109,8 +1120,8 @@ function StaffForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="TEACHER">TEACHER (O&apos;qituvchi)</SelectItem>
-              <SelectItem value="ADMIN">ADMIN (Administrator)</SelectItem>
+              <SelectItem value="TEACHER">O&apos;qituvchi</SelectItem>
+              <SelectItem value="ADMIN">Administrator</SelectItem>
             </SelectContent>
           </Select>
         </div>

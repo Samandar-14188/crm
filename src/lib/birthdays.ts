@@ -37,7 +37,8 @@ const UZ_MONTHS = [
 ];
 
 const ROLE_LABELS: Record<string, string> = {
-  OWNER: "Markaz egasi",
+  SUPER_ADMIN: "Platforma egasi",
+  OWNER: "Direktor",
   ADMIN: "Administrator",
   TEACHER: "O'qituvchi",
 };

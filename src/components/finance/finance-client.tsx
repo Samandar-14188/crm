@@ -36,6 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -128,6 +129,7 @@ export function FinanceClient({
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [receiptTx, setReceiptTx] = useState<FinanceTransactionItem | null>(null);
   const [sendingTelegramId, setSendingTelegramId] = useState<string | null>(null);
+  const [sendingDebtReminders, setSendingDebtReminders] = useState(false);
 
   const canManageCash = userRole !== "TEACHER";
 
@@ -140,6 +142,34 @@ export function FinanceClient({
   const openPaymentModal = (studentId?: string) => {
     setPreselectedStudentId(studentId || data?.students[0]?.id || "");
     setIncomeOpen(true);
+  };
+
+  const handleSendDebtReminders = async () => {
+    if (!data) return;
+    setSendingDebtReminders(true);
+    try {
+      const res = await fetch("/api/finance/remind-debtors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ branchId: data.branchId }),
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        toast.error(result.error || "Eslatma yuborishda xatolik");
+        return;
+      }
+      if (result.totalDebtorsWithTelegram === 0) {
+        toast.info("Telegram ulangan qarzdor o'quvchilar topilmadi");
+      } else {
+        toast.success(
+          `${result.sentStudentsCount} ta qarzdor o'quvchi/ota-onaga Telegram eslatma yuborildi`
+        );
+      }
+    } catch {
+      toast.error("Server bilan aloqa uzildi");
+    } finally {
+      setSendingDebtReminders(false);
+    }
   };
 
   const handleExportTransactionsExcel = () => {
@@ -327,15 +357,32 @@ export function FinanceClient({
                 <AlertTriangle className="h-4 w-4 text-destructive" />
                 <span>Qarzdorlar ro&apos;yxati ({data.debtors.length})</span>
               </span>
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleExportDebtorsExcel}
-                className="h-8 gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
-                <span>Excel</span>
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleSendDebtReminders}
+                  disabled={sendingDebtReminders || data.debtors.length === 0}
+                  className="h-8 gap-1.5 rounded-full border-sky-500/40 px-3.5 text-xs text-sky-700 hover:bg-sky-500/10 dark:border-sky-400/35 dark:text-sky-300 dark:hover:bg-sky-400/10"
+                >
+                  {sendingDebtReminders ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" />
+                  )}
+                  <span>Qarzdorlarga Telegram eslatma</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleExportDebtorsExcel}
+                  className="h-8 gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  <span>Excel</span>
+                </Button>
+              </div>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -413,7 +460,7 @@ export function FinanceClient({
       ) : (
         <>
           {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Card className="transition-shadow hover:shadow-md">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
@@ -995,14 +1042,11 @@ function PaymentForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="pay-amount">Summa (so&apos;m)</Label>
-          <Input
+          <MoneyInput
             id="pay-amount"
-            type="number"
-            min={1}
-            step="any"
-            placeholder="500000"
+            placeholder="500 000"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={setAmount}
             required
           />
         </div>
@@ -1011,9 +1055,9 @@ function PaymentForm({
           <Label>To&apos;lov usuli</Label>
           <Select
             items={[
-              { value: "CASH", label: "Naqd (CASH)" },
-              { value: "CARD", label: "Karta (CARD)" },
-              { value: "TRANSFER", label: "O'tkazma (TRANSFER)" },
+              { value: "CASH", label: "Naqd" },
+              { value: "CARD", label: "Karta" },
+              { value: "TRANSFER", label: "O'tkazma" },
             ]}
             value={method}
             onValueChange={(v) =>
@@ -1024,9 +1068,9 @@ function PaymentForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="CASH">Naqd (CASH)</SelectItem>
-              <SelectItem value="CARD">Karta (CARD)</SelectItem>
-              <SelectItem value="TRANSFER">O&apos;tkazma (TRANSFER)</SelectItem>
+              <SelectItem value="CASH">Naqd</SelectItem>
+              <SelectItem value="CARD">Karta</SelectItem>
+              <SelectItem value="TRANSFER">O&apos;tkazma</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -1177,14 +1221,11 @@ function ExpenseForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="exp-amount">Summa (so&apos;m)</Label>
-          <Input
+          <MoneyInput
             id="exp-amount"
-            type="number"
-            min={1}
-            step="any"
-            placeholder="150000"
+            placeholder="150 000"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={setAmount}
             required
           />
         </div>
@@ -1193,9 +1234,9 @@ function ExpenseForm({
           <Label>Usul</Label>
           <Select
             items={[
-              { value: "CASH", label: "Naqd (CASH)" },
-              { value: "CARD", label: "Karta (CARD)" },
-              { value: "TRANSFER", label: "O'tkazma (TRANSFER)" },
+              { value: "CASH", label: "Naqd" },
+              { value: "CARD", label: "Karta" },
+              { value: "TRANSFER", label: "O'tkazma" },
             ]}
             value={method}
             onValueChange={(v) =>
@@ -1206,9 +1247,9 @@ function ExpenseForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="CASH">Naqd (CASH)</SelectItem>
-              <SelectItem value="CARD">Karta (CARD)</SelectItem>
-              <SelectItem value="TRANSFER">O&apos;tkazma (TRANSFER)</SelectItem>
+              <SelectItem value="CASH">Naqd</SelectItem>
+              <SelectItem value="CARD">Karta</SelectItem>
+              <SelectItem value="TRANSFER">O&apos;tkazma</SelectItem>
             </SelectContent>
           </Select>
         </div>

@@ -4,6 +4,32 @@
 
 export const TASHKENT_TZ = "Asia/Tashkent";
 
+export const ROLE_LABELS: Record<string, string> = {
+  SUPER_ADMIN: "Platforma egasi",
+  OWNER: "Direktor",
+  ADMIN: "Administrator",
+  TEACHER: "O'qituvchi",
+};
+
+export function getRoleLabel(role: string): string {
+  return ROLE_LABELS[role] ?? role;
+}
+
+export function getHomePathForRole(role?: string | null): string {
+  switch (role) {
+    case "SUPER_ADMIN":
+      return "/super-admin";
+    case "OWNER":
+      return "/finance";
+    case "ADMIN":
+      return "/schedule";
+    case "TEACHER":
+      return "/groups";
+    default:
+      return "/schedule";
+  }
+}
+
 export function formatMoney(value: number): string {
   const rounded = Math.round(value * 100) / 100;
   const hasDecimals = Math.abs(rounded % 1) > 0.001;

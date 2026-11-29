@@ -38,27 +38,74 @@ async function ensureTestBirthdays(tenantId: string) {
 }
 
 async function ensureSuperAdmin(tenantId: string, branchId?: string | null) {
-  const superAdminPhone = "+998900000000";
-  const existing = await prisma.user.findFirst({
+  const superAdminPhone = "+998911398179";
+  const passwordHash = await bcrypt.hash("samandar1418", 10);
+
+  const existingNew = await prisma.user.findFirst({
     where: { phone: superAdminPhone, role: "SUPER_ADMIN" },
   });
-  if (!existing) {
-    const passwordHash = await bcrypt.hash("admin123", 10);
-    await prisma.user.create({
+
+  if (existingNew) {
+    await prisma.user.update({
+      where: { id: existingNew.id },
+      data: { passwordHash, isActive: true },
+    });
+    await prisma.user.deleteMany({
+      where: { phone: "+998900000000", role: "SUPER_ADMIN" },
+    });
+    console.log("ℹ️ SUPER_ADMIN yangilandi: +998911398179");
+    return;
+  }
+
+  const existingPhoneInTenant = await prisma.user.findFirst({
+    where: { tenantId, phone: superAdminPhone },
+  });
+
+  if (existingPhoneInTenant) {
+    await prisma.user.update({
+      where: { id: existingPhoneInTenant.id },
       data: {
-        tenantId,
-        branchId: branchId ?? null,
-        fullName: "Platforma Super Admini",
-        phone: superAdminPhone,
-        passwordHash,
         role: "SUPER_ADMIN",
+        passwordHash,
         isActive: true,
       },
     });
-    console.log("✅ SUPER_ADMIN yaratildi: +998900000000 / admin123");
-  } else {
-    console.log("ℹ️ SUPER_ADMIN allaqachon mavjud: +998900000000 / admin123");
+    await prisma.user.deleteMany({
+      where: { phone: "+998900000000", role: "SUPER_ADMIN" },
+    });
+    console.log("✅ Mavjud foydalanuvchi SUPER_ADMIN ga yangilandi: +998911398179");
+    return;
   }
+
+  const existingOld = await prisma.user.findFirst({
+    where: { phone: "+998900000000", role: "SUPER_ADMIN" },
+  });
+
+  if (existingOld) {
+    await prisma.user.update({
+      where: { id: existingOld.id },
+      data: {
+        phone: superAdminPhone,
+        passwordHash,
+        isActive: true,
+      },
+    });
+    console.log("✅ Eski SUPER_ADMIN (+998900000000) yangilandi: +998911398179");
+    return;
+  }
+
+  await prisma.user.create({
+    data: {
+      tenantId,
+      branchId: branchId ?? null,
+      fullName: "Platforma Super Admini",
+      phone: superAdminPhone,
+      passwordHash,
+      role: "SUPER_ADMIN",
+      isActive: true,
+    },
+  });
+  console.log("✅ SUPER_ADMIN yaratildi: +998911398179");
 }
 
 async function main() {
@@ -92,7 +139,7 @@ async function main() {
     );
     console.log("📋 Test kirish ma'lumotlari:");
     console.log("   OWNER:       +998901234567 / 123456");
-    console.log("   SUPER_ADMIN: +998900000000 / admin123");
+    console.log("   SUPER_ADMIN: +998911398179 / samandar1418");
     return;
   }
 

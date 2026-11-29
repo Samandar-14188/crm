@@ -17,12 +17,14 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   SUPPORT_TELEGRAM_HANDLE,
   buildSupportTelegramUrl,
 } from "@/lib/support";
+import { getHomePathForRole } from "@/lib/format";
 
 const FEATURE_CARDS = [
   {
@@ -80,8 +82,7 @@ export default function LoginPage() {
       }
 
       toast.success("Tizimga muvaffaqiyatli kirdingiz");
-      const targetPath =
-        data?.user?.role === "SUPER_ADMIN" ? "/super-admin" : "/";
+      const targetPath = getHomePathForRole(data?.user?.role);
       router.push(targetPath);
       router.refresh();
     } catch {
@@ -212,16 +213,12 @@ export default function LoginPage() {
                 <Label htmlFor="phone">Telefon raqami</Label>
                 <div className="relative">
                   <Phone className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
+                  <PhoneInput
                     id="phone"
                     name="phone"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    placeholder="+998 90 123 45 67"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="h-10 pl-9 tabular-nums"
+                    onChange={setPhone}
+                    className="h-10 pl-9"
                     required
                   />
                 </div>

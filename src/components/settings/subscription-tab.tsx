@@ -351,7 +351,7 @@ export function SubscriptionTabSection({
       </div>
 
       {/* 4 ta tarif kartasi */}
-      <StaggerGrid className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <StaggerGrid className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {SUBSCRIPTION_PLANS.map((plan) => {
           const isCurrent = currentPlanId === plan.id;
           const isPaid = plan.monthlyPrice > 0;

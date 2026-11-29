@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { SchedulePageContent } from "@/components/schedule/schedule-page-server";
+import { getHomePathForRole } from "@/lib/format";
 
 export default function DashboardHomePage() {
   return (
@@ -17,8 +17,6 @@ export default function DashboardHomePage() {
 
 async function HomeRoleRouter() {
   const user = await getCurrentUser();
-  if (user?.role === "SUPER_ADMIN") {
-    redirect("/super-admin");
-  }
-  return <SchedulePageContent />;
+  redirect(getHomePathForRole(user?.role));
+  return null;
 }

@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -346,13 +347,10 @@ function PaySalaryForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="sal-amt">Summa (so&apos;m)</Label>
-          <Input
+          <MoneyInput
             id="sal-amt"
-            type="number"
-            min={1}
-            step="any"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={setAmount}
             required
           />
         </div>
@@ -360,9 +358,9 @@ function PaySalaryForm({
           <Label>To&apos;lov usuli</Label>
           <Select
             items={[
-              { value: "CASH", label: "Naqd (CASH)" },
-              { value: "CARD", label: "Karta (CARD)" },
-              { value: "TRANSFER", label: "O'tkazma (TRANSFER)" },
+              { value: "CASH", label: "Naqd" },
+              { value: "CARD", label: "Karta" },
+              { value: "TRANSFER", label: "O'tkazma" },
             ]}
             value={method}
             onValueChange={(v) =>
@@ -373,9 +371,9 @@ function PaySalaryForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="CASH">Naqd (CASH)</SelectItem>
-              <SelectItem value="CARD">Karta (CARD)</SelectItem>
-              <SelectItem value="TRANSFER">O&apos;tkazma (TRANSFER)</SelectItem>
+              <SelectItem value="CASH">Naqd</SelectItem>
+              <SelectItem value="CARD">Karta</SelectItem>
+              <SelectItem value="TRANSFER">O&apos;tkazma</SelectItem>
             </SelectContent>
           </Select>
         </div>
