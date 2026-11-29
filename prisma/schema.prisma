@@ -1,0 +1,312 @@
+// Prisma Schema — O'quv markazlar uchun Multi-tenant SaaS CRM (Rasmlarsiz, yengil MVP)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  OWNER
+  ADMIN
+  TEACHER
+}
+
+enum StudentStatus {
+  ACTIVE
+  FROZEN
+  ARCHIVED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+}
+
+enum TransactionType {
+  INCOME
+  CHARGE
+  EXPENSE
+  SALARY
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+  PAYME
+  CLICK
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  TRIAL
+  CONVERTED
+  LOST
+}
+
+model Tenant {
+  id                 String    @id @default(cuid())
+  name               String
+  subdomain          String    @unique
+  plan               String    @default("START")
+  maxStudents        Int       @default(50)
+  subscriptionEndsAt DateTime?
+  isActive           Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+
+  branches     Branch[]
+  users        User[]
+  rooms        Room[]
+  courses      Course[]
+  groups       Group[]
+  students     Student[]
+  transactions Transaction[]
+  leads        Lead[]
+  tasks        Task[]
+  auditLogs    AuditLog[]
+}
+
+model Branch {
+  id            String   @id @default(cuid())
+  tenantId      String
+  name          String
+  address       String?
+  phone         String?
+  workStartHour Int      @default(8)
+  workEndHour   Int      @default(22)
+  createdAt     DateTime @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  users        User[]
+  rooms        Room[]
+  courses      Course[]
+  groups       Group[]
+  students     Student[]
+  transactions Transaction[]
+  leads        Lead[]
+  tasks        Task[]
+  auditLogs    AuditLog[]
+
+  @@index([tenantId])
+}
+
+model User {
+  id            String   @id @default(cuid())
+  tenantId      String
+  branchId      String?
+  fullName      String
+  phone         String
+  passwordHash  String
+  role          Role      @default(ADMIN)
+  birthDate     DateTime? @db.Date
+  salaryPercent Int?      // O'qituvchi ulushi (%)
+  fixedSalary   Decimal? @db.Decimal(12, 2)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch       Branch?       @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  groups       Group[]
+  leads        Lead[]
+  tasks        Task[]
+  transactions Transaction[]
+  auditLogs    AuditLog[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+}
+
+model Room {
+  id       String @id @default(cuid())
+  tenantId String
+  branchId String
+  name     String // Masalan: "300-xona"
+  capacity Int    @default(15)
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  groups Group[]
+
+  @@index([tenantId, branchId])
+}
+
+model Course {
+  id              String  @id @default(cuid())
+  tenantId        String
+  branchId        String
+  name            String  // Masalan: "IELTS Intensive"
+  price           Decimal @db.Decimal(12, 2)
+  lessonsPerMonth Int     @default(12)
+  durationMinutes Int     @default(90)
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  groups Group[]
+
+  @@index([tenantId, branchId])
+}
+
+model Group {
+  id         String   @id @default(cuid())
+  tenantId   String
+  branchId   String
+  courseId    String
+  teacherId  String
+  roomId     String
+  name       String   // Masalan: "Frontend-12"
+  daysOfWeek Int[]    // 1=Du, 2=Se, 3=Chor, 4=Pa, 5=Ju, 6=Sha, 7=Yak
+  startTime  String   // "09:00"
+  endTime    String   // "10:30"
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch      Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  course      Course       @relation(fields: [courseId], references: [id])
+  teacher     User         @relation(fields: [teacherId], references: [id])
+  room        Room         @relation(fields: [roomId], references: [id])
+  enrollments Enrollment[]
+  attendances Attendance[]
+
+  @@index([tenantId, branchId])
+}
+
+model Student {
+  id             String        @id @default(cuid())
+  tenantId       String
+  branchId       String
+  fullName       String
+  phone          String
+  parentPhone    String?
+  birthDate            DateTime?     @db.Date
+  telegramChatId       String?
+  parentTelegramChatId String?
+  balance        Decimal       @default(0) @db.Decimal(12, 2)
+  status         StudentStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  enrollments  Enrollment[]
+  attendances  Attendance[]
+  transactions Transaction[]
+
+  @@index([tenantId, branchId])
+  @@index([tenantId, phone])
+}
+
+model Enrollment {
+  id              String   @id @default(cuid())
+  tenantId        String
+  studentId       String
+  groupId         String
+  discountPercent Int      @default(0)
+  joinedAt        DateTime @default(now())
+  isActive        Boolean  @default(true)
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  group   Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, groupId])
+  @@index([tenantId])
+}
+
+model Attendance {
+  id        String           @id @default(cuid())
+  tenantId  String
+  groupId   String
+  studentId String
+  date      DateTime         @db.Date
+  status    AttendanceStatus
+  note      String?
+
+  group   Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, studentId, date])
+  @@index([tenantId, date])
+}
+
+model Transaction {
+  id          String          @id @default(cuid())
+  tenantId    String
+  branchId    String
+  studentId   String?
+  userId      String?         // Kassa xodimi yoki oylik olgan o'qituvchi
+  type        TransactionType
+  method      PaymentMethod   @default(CASH)
+  amount      Decimal         @db.Decimal(12, 2)
+  description String?
+  createdAt   DateTime        @default(now())
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch  Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  student Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, branchId, createdAt])
+}
+
+model Lead {
+  id           String     @id @default(cuid())
+  tenantId     String
+  branchId     String
+  fullName     String
+  phone        String
+  source       String?    // Instagram, Telegram, Tavsiya
+  status       LeadStatus @default(NEW)
+  assignedToId String?
+  notes        String?
+  createdAt    DateTime   @default(now())
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch     Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  assignedTo User?  @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, branchId, status])
+}
+
+model Task {
+  id           String    @id @default(cuid())
+  tenantId     String
+  branchId     String
+  title        String
+  description  String?
+  assignedToId String?
+  dueDate      DateTime?
+  isDone       Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch     Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  assignedTo User?  @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, branchId, isDone])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  tenantId   String
+  branchId   String?
+  userId     String
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, userId])
+}
