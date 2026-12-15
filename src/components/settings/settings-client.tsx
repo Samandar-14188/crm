@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 import {
   BookOpen,
   Building2,
@@ -13,6 +14,7 @@ import {
   Lock,
   Pencil,
   Plus,
+  Trash2,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,6 +46,7 @@ import { cn } from "@/lib/utils";
 import { SubscriptionTabSection } from "@/components/settings/subscription-tab";
 import type {
   SettingsBranchItem,
+  SettingsCourseItem,
   SettingsPagePayload,
 } from "@/lib/settings";
 
@@ -65,7 +68,36 @@ export function SettingsClient({ data, userRole }: SettingsClientProps) {
   );
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [courseModalOpen, setCourseModalOpen] = useState(false);
+  const [editingCourse, setEditingCourse] = useState<SettingsCourseItem | null>(
+    null
+  );
+  const [deletingCourse, setDeletingCourse] = useState<SettingsCourseItem | null>(
+    null
+  );
+  const [deletingCourseLoading, setDeletingCourseLoading] = useState(false);
   const [staffModalOpen, setStaffModalOpen] = useState(false);
+
+  const handleDeleteCourse = async () => {
+    if (!deletingCourse) return;
+    setDeletingCourseLoading(true);
+    try {
+      const res = await fetch(`/api/settings/courses/${deletingCourse.id}`, {
+        method: "DELETE",
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        toast.error(result.error || "Kursni o'chirishda xatolik");
+        return;
+      }
+      toast.success(result.message || "Kurs o'chirildi");
+      setDeletingCourse(null);
+      router.refresh();
+    } catch {
+      toast.error("Server bilan aloqa uzildi");
+    } finally {
+      setDeletingCourseLoading(false);
+    }
+  };
 
   const canManage = userRole !== "TEACHER";
   const isOwner = userRole === "OWNER";
@@ -342,16 +374,44 @@ export function SettingsClient({ data, userRole }: SettingsClientProps) {
                         {course.durationMinutes} daqiqa
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="font-semibold text-sm">
-                        {formatMoney(course.price)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        1 dars:{" "}
-                        {formatMoney(
-                          course.price / Math.max(1, course.lessonsPerMonth)
-                        )}
-                      </p>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className="font-semibold text-sm">
+                          {formatMoney(course.price)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          1 dars:{" "}
+                          {formatMoney(
+                            course.price / Math.max(1, course.lessonsPerMonth)
+                          )}
+                        </p>
+                      </div>
+                      {canManage && (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            title="Kursni tahrirlash"
+                            onClick={() => {
+                              setEditingCourse(course);
+                              setCourseModalOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-muted-foreground hover:text-destructive"
+                            title="Kursni o'chirish"
+                            onClick={() => setDeletingCourse(course)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -483,11 +543,54 @@ export function SettingsClient({ data, userRole }: SettingsClientProps) {
 
       <CourseModal
         open={courseModalOpen}
-        onOpenChange={setCourseModalOpen}
+        onOpenChange={(open) => {
+          setCourseModalOpen(open);
+          if (!open) setEditingCourse(null);
+        }}
         branchId={data.activeBranchId}
         branchName={data.activeBranchName}
+        course={editingCourse}
         onSaved={() => router.refresh()}
       />
+
+      <Dialog
+        open={Boolean(deletingCourse)}
+        onOpenChange={(open) => !open && setDeletingCourse(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Kursni o&apos;chirish</DialogTitle>
+            <DialogDescription>
+              <strong>{deletingCourse?.name}</strong> kursini o&apos;chirmoqchimisiz? Agar kursga biriktirilgan guruhlar bo&apos;lsa, o&apos;chirishga ruxsat berilmaydi.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeletingCourse(null)}
+              disabled={deletingCourseLoading}
+            >
+              Bekor qilish
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteCourse}
+              disabled={deletingCourseLoading}
+            >
+              {deletingCourseLoading ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  O&apos;chirilmoqda...
+                </>
+              ) : (
+                "O'chirish"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {isOwner && (
         <StaffModal
@@ -814,26 +917,32 @@ function CourseModal({
   onOpenChange,
   branchId,
   branchName,
+  course,
   onSaved,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   branchId: string;
   branchName: string;
+  course: SettingsCourseItem | null;
   onSaved: () => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Yangi kurs yaratish</DialogTitle>
+          <DialogTitle>
+            {course ? "Kursni tahrirlash" : "Yangi kurs yaratish"}
+          </DialogTitle>
           <DialogDescription>
             {branchName} filiali uchun kurs parametrlari
           </DialogDescription>
         </DialogHeader>
         {open && (
           <CourseForm
+            key={course?.id ?? "new"}
             branchId={branchId}
+            course={course}
             onClose={() => onOpenChange(false)}
             onSaved={onSaved}
           />
@@ -845,17 +954,26 @@ function CourseModal({
 
 function CourseForm({
   branchId,
+  course,
   onClose,
   onSaved,
 }: {
   branchId: string;
+  course: SettingsCourseItem | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("600000");
-  const [lessonsPerMonth, setLessonsPerMonth] = useState("12");
-  const [durationMinutes, setDurationMinutes] = useState("90");
+  const isEdit = Boolean(course);
+  const [name, setName] = useState(course?.name ?? "");
+  const [price, setPrice] = useState(
+    course ? String(course.price) : "600000"
+  );
+  const [lessonsPerMonth, setLessonsPerMonth] = useState(
+    course ? String(course.lessonsPerMonth) : "12"
+  );
+  const [durationMinutes, setDurationMinutes] = useState(
+    course ? String(course.durationMinutes) : "90"
+  );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -864,22 +982,26 @@ function CourseForm({
     setError(null);
     setSubmitting(true);
     try {
-      const res = await fetch("/api/settings/courses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          branchId,
-          name: name.trim(),
-          price: Number(price),
-          lessonsPerMonth: Number(lessonsPerMonth),
-          durationMinutes: Number(durationMinutes),
-        }),
-      });
+      const res = await fetch(
+        isEdit ? `/api/settings/courses/${course!.id}` : "/api/settings/courses",
+        {
+          method: isEdit ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...(isEdit ? {} : { branchId }),
+            name: name.trim(),
+            price: Number(price),
+            lessonsPerMonth: Number(lessonsPerMonth),
+            durationMinutes: Number(durationMinutes),
+          }),
+        }
+      );
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Xatolik yuz berdi");
         return;
       }
+      toast.success(isEdit ? "Kurs yangilandi" : "Yangi kurs yaratildi");
       onClose();
       onSaved();
     } catch {

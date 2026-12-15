@@ -10,8 +10,11 @@ import {
   Clock,
   GraduationCap,
   Loader2,
+  Pencil,
   Phone,
+  Plus,
   Send,
+  Trash2,
   Users,
   Wallet,
 } from "lucide-react";
@@ -44,6 +47,10 @@ import {
 } from "@/components/ui/sheet";
 import { InitialsAvatar } from "@/components/initials-avatar";
 import {
+  EditEnrollmentDialog,
+  type EditableEnrollmentTarget,
+} from "@/components/students/enrollment-pricing-picker";
+import {
   formatDateTimeTashkent,
   formatMoney,
   formatTransactionDescription,
@@ -64,10 +71,12 @@ interface StudentProfileDetail {
   enrollments: {
     id: string;
     discountPercent: number;
+    customMonthlyPrice: number | null;
     groupId: string;
     groupName: string;
     courseName: string;
     coursePrice: number;
+    lessonsPerMonth: number;
     teacherName: string;
     time: string;
   }[];
@@ -124,6 +133,7 @@ interface StudentProfileDrawerProps {
   branchId: string;
   canManage: boolean;
   onClose: () => void;
+  onOpenEnrollModal?: (student: StudentRow) => void;
 }
 
 export function StudentProfileDrawer({
@@ -131,11 +141,38 @@ export function StudentProfileDrawer({
   branchId,
   canManage,
   onClose,
+  onOpenEnrollModal,
 }: StudentProfileDrawerProps) {
   const router = useRouter();
   const [detail, setDetail] = useState<StudentProfileDetail | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [payOpen, setPayOpen] = useState(false);
+  const [editingEnrollment, setEditingEnrollment] =
+    useState<EditableEnrollmentTarget | null>(null);
+  const [removingEnrollmentId, setRemovingEnrollmentId] = useState<
+    string | null
+  >(null);
+
+  const handleRemoveEnrollment = async (enrollmentId: string) => {
+    setRemovingEnrollmentId(enrollmentId);
+    try {
+      const res = await fetch(`/api/enrollments/${enrollmentId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Guruhdan chiqarishda xatolik");
+        return;
+      }
+      toast.success(data.message || "O'quvchi guruhdan chiqarildi");
+      setRefreshTick((t) => t + 1);
+      router.refresh();
+    } catch {
+      toast.error("Server bilan aloqa uzildi");
+    } finally {
+      setRemovingEnrollmentId(null);
+    }
+  };
 
   const studentId = student?.id ?? null;
 
@@ -283,10 +320,24 @@ export function StudentProfileDrawer({
                   <>
                     {/* Groups */}
                     <div className="space-y-2">
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                        <GraduationCap className="h-3.5 w-3.5" />
-                        Guruhlari ({currentDetail?.enrollments.length ?? 0})
-                      </h4>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                          <GraduationCap className="h-3.5 w-3.5" />
+                          Guruhlari ({currentDetail?.enrollments.length ?? 0})
+                        </h4>
+                        {canManage && onOpenEnrollModal && student && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 gap-1 px-2 text-xs"
+                            onClick={() => onOpenEnrollModal(student)}
+                          >
+                            <Plus className="h-3 w-3" />
+                            <span>Guruhga biriktirish</span>
+                          </Button>
+                        )}
+                      </div>
                       {!currentDetail?.enrollments.length ? (
                         <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
                           Hozircha faol guruhga biriktirilmagan.
@@ -296,20 +347,67 @@ export function StudentProfileDrawer({
                           {currentDetail.enrollments.map((enr) => (
                             <div
                               key={enr.id}
-                              className="flex items-center justify-between rounded-lg border border-border bg-card p-3 text-xs"
+                              className="flex items-start justify-between gap-2 rounded-lg border border-border bg-card p-3 text-xs"
                             >
-                              <div>
+                              <div className="min-w-0 space-y-1">
                                 <p className="font-semibold text-foreground">
                                   {enr.groupName}
                                 </p>
                                 <p className="text-muted-foreground">
                                   {enr.courseName} • {enr.teacherName}
                                 </p>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums">
+                                    <Clock className="h-3 w-3" />
+                                    {enr.time}
+                                  </span>
+                                  <Badge variant="secondary" className="text-[10px]">
+                                    {enr.customMonthlyPrice !== null
+                                      ? `Maxsus: ${formatMoney(enr.customMonthlyPrice)}`
+                                      : enr.discountPercent > 0
+                                        ? `Chegirma: ${enr.discountPercent}%`
+                                        : `Standart: ${formatMoney(enr.coursePrice)}`}
+                                  </Badge>
+                                </div>
                               </div>
-                              <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums">
-                                <Clock className="h-3 w-3" />
-                                {enr.time}
-                              </span>
+                              {canManage && (
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    className="h-7 w-7"
+                                    title="Tarifni tahrirlash"
+                                    onClick={() =>
+                                      setEditingEnrollment({
+                                        id: enr.id,
+                                        groupName: enr.groupName,
+                                        coursePrice: enr.coursePrice,
+                                        lessonsPerMonth: enr.lessonsPerMonth,
+                                        discountPercent: enr.discountPercent,
+                                        customMonthlyPrice: enr.customMonthlyPrice,
+                                      })
+                                    }
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                                    title="Guruhdan chiqarish"
+                                    disabled={removingEnrollmentId === enr.id}
+                                    onClick={() => handleRemoveEnrollment(enr.id)}
+                                  >
+                                    {removingEnrollmentId === enr.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    )}
+                                  </Button>
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -429,6 +527,15 @@ export function StudentProfileDrawer({
           }}
         />
       )}
+
+      <EditEnrollmentDialog
+        target={editingEnrollment}
+        onClose={() => setEditingEnrollment(null)}
+        onSaved={() => {
+          setRefreshTick((t) => t + 1);
+          router.refresh();
+        }}
+      />
     </>
   );
 }

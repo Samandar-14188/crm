@@ -182,7 +182,8 @@ export async function getGroupDetailData(
         calculateLessonCharge(
           group.course.price,
           group.course.lessonsPerMonth,
-          e.discountPercent
+          e.discountPercent,
+          e.customMonthlyPrice
         )
       );
 

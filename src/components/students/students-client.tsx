@@ -16,6 +16,7 @@ import {
   Plus,
   Search,
   Send,
+  Trash2,
   UserPlus,
   Users,
   X,
@@ -38,6 +39,12 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { StudentProfileDrawer } from "@/components/students/student-profile-drawer";
+import {
+  EditEnrollmentDialog,
+  EnrollmentPricingPicker,
+  type EditableEnrollmentTarget,
+  type PricingMode,
+} from "@/components/students/enrollment-pricing-picker";
 import {
   Select,
   SelectContent,
@@ -598,6 +605,10 @@ export function StudentsClient({
       <EditStudentModal
         student={editStudent}
         onOpenChange={(open) => !open && setEditStudent(null)}
+        onOpenEnroll={(st) => {
+          setEditStudent(null);
+          setEnrollStudent(st);
+        }}
         onUpdated={() => router.refresh()}
       />
 
@@ -615,6 +626,10 @@ export function StudentsClient({
         branchId={data.branchId}
         canManage={canManage}
         onClose={() => setDrawerStudent(null)}
+        onOpenEnrollModal={(st) => {
+          setDrawerStudent(null);
+          setEnrollStudent(st);
+        }}
       />
     </div>
   );
@@ -680,7 +695,9 @@ function CreateStudentForm({
   const [birthDate, setBirthDate] = useState("");
   const [status, setStatus] = useState<"ACTIVE" | "FROZEN" | "ARCHIVED">("ACTIVE");
   const [groupId, setGroupId] = useState<string>("none");
+  const [pricingMode, setPricingMode] = useState<PricingMode>("standard");
   const [discountPercent, setDiscountPercent] = useState("0");
+  const [customMonthlyPrice, setCustomMonthlyPrice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -709,9 +726,20 @@ function CreateStudentForm({
     const discount = Number(discountPercent);
     if (
       groupId !== "none" &&
+      pricingMode === "discount" &&
       (!Number.isFinite(discount) || discount < 0 || discount > 100)
     ) {
       setError("Chegirma 0% dan 100% gacha bo'lishi kerak");
+      return;
+    }
+
+    const customPriceNum = Number(customMonthlyPrice);
+    if (
+      groupId !== "none" &&
+      pricingMode === "custom" &&
+      (!Number.isFinite(customPriceNum) || customPriceNum <= 0)
+    ) {
+      setError("Maxsus oylik narx 0 dan katta bo'lishi kerak");
       return;
     }
 
@@ -728,7 +756,14 @@ function CreateStudentForm({
           birthDate: birthDate || null,
           status,
           groupId: groupId === "none" ? undefined : groupId,
-          discountPercent: groupId === "none" ? 0 : Math.trunc(discount),
+          discountPercent:
+            groupId !== "none" && pricingMode === "discount"
+              ? Math.trunc(discount)
+              : 0,
+          customMonthlyPrice:
+            groupId !== "none" && pricingMode === "custom"
+              ? customPriceNum
+              : null,
         }),
       });
       const data = await res.json();
@@ -838,31 +873,19 @@ function CreateStudentForm({
         </div>
       </div>
 
-      {groupId !== "none" && (
-        <div className="space-y-1.5 rounded-lg border bg-muted/30 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="st-discount">Chegirma (%)</Label>
-            {selectedGroup && (
-              <span className="text-xs text-muted-foreground">
-                1 dars:{" "}
-                {formatMoney(
-                  (selectedGroup.coursePrice /
-                    Math.max(1, selectedGroup.lessonsPerMonth)) *
-                    ((100 - Math.min(100, Math.max(0, Number(discountPercent) || 0))) /
-                      100)
-                )}
-              </span>
-            )}
-          </div>
-          <Input
-            id="st-discount"
-            type="number"
-            min={0}
-            max={100}
-            value={discountPercent}
-            onChange={(e) => setDiscountPercent(e.target.value)}
-          />
-        </div>
+      {groupId !== "none" && selectedGroup && (
+        <EnrollmentPricingPicker
+          coursePrice={selectedGroup.coursePrice}
+          lessonsPerMonth={selectedGroup.lessonsPerMonth}
+          mode={pricingMode}
+          onModeChange={setPricingMode}
+          discountPercent={discountPercent}
+          onDiscountChange={setDiscountPercent}
+          customMonthlyPrice={
+            customMonthlyPrice || String(selectedGroup.coursePrice)
+          }
+          onCustomMonthlyPriceChange={setCustomMonthlyPrice}
+        />
       )}
 
       {error && (
@@ -903,15 +926,17 @@ function CreateStudentForm({
 function EditStudentModal({
   student,
   onOpenChange,
+  onOpenEnroll,
   onUpdated,
 }: {
   student: StudentRow | null;
   onOpenChange: (open: boolean) => void;
+  onOpenEnroll: (student: StudentRow) => void;
   onUpdated: () => void;
 }) {
   return (
     <Dialog open={Boolean(student)} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Pencil className="h-4 w-4 text-[#0B2545] dark:text-[#60A5FA]" />
@@ -926,6 +951,7 @@ function EditStudentModal({
             key={student.id}
             student={student}
             onClose={() => onOpenChange(false)}
+            onOpenEnroll={() => onOpenEnroll(student)}
             onUpdated={onUpdated}
           />
         )}
@@ -937,10 +963,12 @@ function EditStudentModal({
 function EditStudentForm({
   student,
   onClose,
+  onOpenEnroll,
   onUpdated,
 }: {
   student: StudentRow;
   onClose: () => void;
+  onOpenEnroll: () => void;
   onUpdated: () => void;
 }) {
   const [fullName, setFullName] = useState(student.fullName);
@@ -948,8 +976,33 @@ function EditStudentForm({
   const [parentPhone, setParentPhone] = useState(student.parentPhone ?? "");
   const [birthDate, setBirthDate] = useState(student.birthDate ?? "");
   const [status, setStatus] = useState<StudentRow["status"]>(student.status);
+  const [editingEnrollment, setEditingEnrollment] =
+    useState<EditableEnrollmentTarget | null>(null);
+  const [removingEnrollmentId, setRemovingEnrollmentId] = useState<
+    string | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const handleRemoveEnrollment = async (enrollmentId: string) => {
+    setRemovingEnrollmentId(enrollmentId);
+    try {
+      const res = await fetch(`/api/enrollments/${enrollmentId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Guruhdan chiqarishda xatolik");
+        return;
+      }
+      toast.success(data.message || "O'quvchi guruhdan chiqarildi");
+      onUpdated();
+    } catch {
+      toast.error("Server bilan aloqa uzildi");
+    } finally {
+      setRemovingEnrollmentId(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1057,6 +1110,91 @@ function EditStudentForm({
         </div>
       </div>
 
+      <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <Label className="text-xs font-semibold">
+            A&apos;zo bo&apos;lgan guruhlari ({student.enrollments.length})
+          </Label>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={onOpenEnroll}
+          >
+            <Plus className="h-3 w-3" />
+            <span>Yangi guruhga biriktirish</span>
+          </Button>
+        </div>
+        {student.enrollments.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Hozircha birorta guruhga biriktirilmagan.
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            {student.enrollments.map((enr) => (
+              <div
+                key={enr.id}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold truncate">{enr.groupName}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {enr.customMonthlyPrice !== null
+                      ? `Maxsus narx: ${formatMoney(enr.customMonthlyPrice)}`
+                      : enr.discountPercent > 0
+                        ? `Chegirma: ${enr.discountPercent}%`
+                        : `Standart: ${formatMoney(enr.coursePrice)}`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="h-7 w-7"
+                    title="Tarifni tahrirlash"
+                    onClick={() =>
+                      setEditingEnrollment({
+                        id: enr.id,
+                        groupName: enr.groupName,
+                        coursePrice: enr.coursePrice,
+                        lessonsPerMonth: enr.lessonsPerMonth,
+                        discountPercent: enr.discountPercent,
+                        customMonthlyPrice: enr.customMonthlyPrice,
+                      })
+                    }
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                    title="Guruhdan chiqarish"
+                    disabled={removingEnrollmentId === enr.id}
+                    onClick={() => handleRemoveEnrollment(enr.id)}
+                  >
+                    {removingEnrollmentId === enr.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <EditEnrollmentDialog
+        target={editingEnrollment}
+        onClose={() => setEditingEnrollment(null)}
+        onSaved={onUpdated}
+      />
+
       {error && (
         <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           {error}
@@ -1144,7 +1282,9 @@ function EnrollStudentForm({
   const availableGroups = groups.filter((g) => !enrolledIds.has(g.id));
 
   const [groupId, setGroupId] = useState(availableGroups[0]?.id || "");
+  const [pricingMode, setPricingMode] = useState<PricingMode>("standard");
   const [discountPercent, setDiscountPercent] = useState("0");
+  const [customMonthlyPrice, setCustomMonthlyPrice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -1168,8 +1308,20 @@ function EnrollStudentForm({
     }
 
     const discount = Number(discountPercent);
-    if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
+    if (
+      pricingMode === "discount" &&
+      (!Number.isFinite(discount) || discount < 0 || discount > 100)
+    ) {
       setError("Chegirma 0% dan 100% gacha bo'lishi kerak");
+      return;
+    }
+
+    const customPriceNum = Number(customMonthlyPrice);
+    if (
+      pricingMode === "custom" &&
+      (!Number.isFinite(customPriceNum) || customPriceNum <= 0)
+    ) {
+      setError("Maxsus oylik narx 0 dan katta bo'lishi kerak");
       return;
     }
 
@@ -1180,7 +1332,10 @@ function EnrollStudentForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           groupId,
-          discountPercent: Math.trunc(discount),
+          discountPercent:
+            pricingMode === "discount" ? Math.trunc(discount) : 0,
+          customMonthlyPrice:
+            pricingMode === "custom" ? customPriceNum : null,
         }),
       });
       const data = await res.json();
@@ -1239,32 +1394,20 @@ function EnrollStudentForm({
         </Select>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="enroll-discount">Chegirma foizi (%)</Label>
-        <Input
-          id="enroll-discount"
-          type="number"
-          min={0}
-          max={100}
-          value={discountPercent}
-          onChange={(e) => setDiscountPercent(e.target.value)}
+      {selectedGroup && (
+        <EnrollmentPricingPicker
+          coursePrice={selectedGroup.coursePrice}
+          lessonsPerMonth={selectedGroup.lessonsPerMonth}
+          mode={pricingMode}
+          onModeChange={setPricingMode}
+          discountPercent={discountPercent}
+          onDiscountChange={setDiscountPercent}
+          customMonthlyPrice={
+            customMonthlyPrice || String(selectedGroup.coursePrice)
+          }
+          onCustomMonthlyPriceChange={setCustomMonthlyPrice}
         />
-        {selectedGroup && (
-          <p className="text-xs text-muted-foreground">
-            Kurs narxi: {formatMoney(selectedGroup.coursePrice)} (
-            {selectedGroup.lessonsPerMonth} dars) • 1 dars narxi:{" "}
-            <span className="font-semibold text-foreground">
-              {formatMoney(
-                (selectedGroup.coursePrice /
-                  Math.max(1, selectedGroup.lessonsPerMonth)) *
-                  ((100 -
-                    Math.min(100, Math.max(0, Number(discountPercent) || 0))) /
-                    100)
-              )}
-            </span>
-          </p>
-        )}
-      </div>
+      )}
 
       {error && (
         <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">

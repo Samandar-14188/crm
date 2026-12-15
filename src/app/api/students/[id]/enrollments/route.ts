@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
+import { Prisma } from "@prisma/client";
 import { getCurrentTenant, getCurrentUser, withTenant } from "@/lib/auth";
+import { createAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(
@@ -31,6 +33,10 @@ export async function POST(
     const body = await request.json();
     const groupId = typeof body?.groupId === "string" ? body.groupId.trim() : "";
     const rawDiscount = Number(body?.discountPercent ?? 0);
+    const hasCustomPrice =
+      body?.customMonthlyPrice !== undefined &&
+      body?.customMonthlyPrice !== null &&
+      body?.customMonthlyPrice !== "";
 
     if (!groupId) {
       return NextResponse.json(
@@ -39,14 +45,27 @@ export async function POST(
       );
     }
 
-    if (!Number.isFinite(rawDiscount) || rawDiscount < 0 || rawDiscount > 100) {
-      return NextResponse.json(
-        { error: "Chegirma 0% dan 100% gacha bo'lishi kerak" },
-        { status: 400 }
-      );
-    }
+    let customMonthlyPrice: Prisma.Decimal | null = null;
+    let discountPercent = 0;
 
-    const discountPercent = Math.trunc(rawDiscount);
+    if (hasCustomPrice) {
+      const customNum = Number(body.customMonthlyPrice);
+      if (!Number.isFinite(customNum) || customNum <= 0) {
+        return NextResponse.json(
+          { error: "Maxsus oylik narx 0 dan katta bo'lishi kerak" },
+          { status: 400 }
+        );
+      }
+      customMonthlyPrice = new Prisma.Decimal(customNum).toDecimalPlaces(2);
+    } else {
+      if (!Number.isFinite(rawDiscount) || rawDiscount < 0 || rawDiscount > 100) {
+        return NextResponse.json(
+          { error: "Chegirma 0% dan 100% gacha bo'lishi kerak" },
+          { status: 400 }
+        );
+      }
+      discountPercent = Math.trunc(rawDiscount);
+    }
 
     const [student, group] = await Promise.all([
       prisma.student.findFirst({
@@ -109,6 +128,7 @@ export async function POST(
           data: {
             isActive: true,
             discountPercent,
+            customMonthlyPrice,
             joinedAt: new Date(),
           },
         })
@@ -118,9 +138,20 @@ export async function POST(
             studentId: student.id,
             groupId: group.id,
             discountPercent,
+            customMonthlyPrice,
             isActive: true,
           },
         });
+
+    await createAuditLog({
+      tenantId: tenant.id,
+      branchId: student.branchId,
+      userId: user.id,
+      action: "ENROLLMENT_CREATE",
+      entityType: "Enrollment",
+      entityId: enrollment.id,
+      details: `${student.fullName} -> ${group.name}`,
+    });
 
     return NextResponse.json(
       { success: true, enrollment },

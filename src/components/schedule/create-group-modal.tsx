@@ -38,6 +38,17 @@ export interface GroupModalInitialValues {
   teacherId?: string;
 }
 
+export interface GroupModalEditData {
+  id: string;
+  name: string;
+  courseId: string;
+  teacherId: string;
+  roomId: string;
+  daysOfWeek: number[];
+  startTime: string;
+  endTime: string;
+}
+
 interface CreateGroupModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -49,6 +60,7 @@ interface CreateGroupModalProps {
   teachers: ScheduleTeacherItem[];
   rooms: ScheduleRoomItem[];
   initialValues?: GroupModalInitialValues;
+  group?: GroupModalEditData | null;
   onCreated: () => void;
 }
 
@@ -61,20 +73,24 @@ function generateQuarterHourOptions(startHour: number, endHour: number): string[
 }
 
 export function CreateGroupModal(props: CreateGroupModalProps) {
-  const { open, onOpenChange, branchName } = props;
+  const { open, onOpenChange, branchName, group } = props;
+  const isEdit = Boolean(group);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Yangi guruh qo&apos;shish</DialogTitle>
+          <DialogTitle>
+            {isEdit ? "Guruhni tahrirlash" : "Yangi guruh qo'shish"}
+          </DialogTitle>
           <DialogDescription>
-            {branchName} uchun yangi guruh jadvalini yarating. Xona va
-            o&apos;qituvchi bandligi avtomatik tekshiriladi.
+            {isEdit
+              ? `${group?.name} guruhi ma'lumotlarini yangilang. Xona va o'qituvchi bandligi avtomatik tekshiriladi.`
+              : `${branchName} uchun yangi guruh jadvalini yarating. Xona va o'qituvchi bandligi avtomatik tekshiriladi.`}
           </DialogDescription>
         </DialogHeader>
 
-        {open && <CreateGroupForm {...props} />}
+        {open && <CreateGroupForm key={group?.id ?? "new"} {...props} />}
       </DialogContent>
     </Dialog>
   );
@@ -89,31 +105,40 @@ function CreateGroupForm({
   teachers,
   rooms,
   initialValues,
+  group,
   onCreated,
 }: CreateGroupModalProps) {
+  const isEdit = Boolean(group);
   const defaultCourse = courses[0];
   const defaultStart =
+    group?.startTime ||
     initialValues?.startTime ||
     minutesToTime(Math.max(workStartHour * 60, 9 * 60));
-  const defaultEnd = minutesToTime(
-    Math.min(
-      workEndHour * 60,
-      timeToMinutes(defaultStart) + (defaultCourse?.durationMinutes ?? 90)
-    )
-  );
+  const defaultEnd =
+    group?.endTime ||
+    minutesToTime(
+      Math.min(
+        workEndHour * 60,
+        timeToMinutes(defaultStart) + (defaultCourse?.durationMinutes ?? 90)
+      )
+    );
 
-  const [name, setName] = useState("");
-  const [courseId, setCourseId] = useState(defaultCourse?.id || "");
+  const [name, setName] = useState(group?.name ?? "");
+  const [courseId, setCourseId] = useState(
+    group?.courseId || defaultCourse?.id || ""
+  );
   const [teacherId, setTeacherId] = useState(
-    initialValues?.teacherId || teachers[0]?.id || ""
+    group?.teacherId || initialValues?.teacherId || teachers[0]?.id || ""
   );
   const [roomId, setRoomId] = useState(
-    initialValues?.roomId || rooms[0]?.id || ""
+    group?.roomId || initialValues?.roomId || rooms[0]?.id || ""
   );
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>(
-    initialValues?.daysOfWeek && initialValues.daysOfWeek.length > 0
-      ? initialValues.daysOfWeek
-      : [1, 3, 5]
+    group?.daysOfWeek && group.daysOfWeek.length > 0
+      ? group.daysOfWeek
+      : initialValues?.daysOfWeek && initialValues.daysOfWeek.length > 0
+        ? initialValues.daysOfWeek
+        : [1, 3, 5]
   );
   const [startTime, setStartTime] = useState(defaultStart);
   const [endTime, setEndTime] = useState(defaultEnd);
@@ -216,12 +241,12 @@ function CreateGroupForm({
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/groups", {
-        method: "POST",
+      const res = await fetch(isEdit ? `/api/groups/${group!.id}` : "/api/groups", {
+        method: isEdit ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
-          branchId,
+          ...(isEdit ? {} : { branchId }),
           courseId,
           teacherId,
           roomId,
@@ -234,7 +259,11 @@ function CreateGroupForm({
       const data = await res.json();
 
       if (!res.ok) {
-        const msg = data.error || "Guruh yaratishda xatolik yuz berdi";
+        const msg =
+          data.error ||
+          (isEdit
+            ? "Guruhni tahrirlashda xatolik yuz berdi"
+            : "Guruh yaratishda xatolik yuz berdi");
         setError(msg);
         toast.error(msg);
         if (Array.isArray(data.conflicts)) {
@@ -243,7 +272,11 @@ function CreateGroupForm({
         return;
       }
 
-      toast.success("Yangi guruh muvaffaqiyatli yaratildi");
+      toast.success(
+        isEdit
+          ? "Guruh ma'lumotlari yangilandi"
+          : "Yangi guruh muvaffaqiyatli yaratildi"
+      );
       onOpenChange(false);
       onCreated();
     } catch {

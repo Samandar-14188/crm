@@ -12,8 +12,10 @@ import {
   Clock,
   DoorOpen,
   Loader2,
+  Pencil,
   Plus,
   Save,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -39,8 +41,19 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { InitialsAvatar } from "@/components/initials-avatar";
+import { CreateGroupModal } from "@/components/schedule/create-group-modal";
+import {
+  EnrollmentPricingPicker,
+  type PricingMode,
+} from "@/components/students/enrollment-pricing-picker";
 import { formatMoney, getTashkentTodayStr } from "@/lib/format";
-import { DAY_FULL_MAP, DAY_SHORT_MAP } from "@/lib/schedule-utils";
+import {
+  DAY_FULL_MAP,
+  DAY_SHORT_MAP,
+  type ScheduleCourseItem,
+  type ScheduleRoomItem,
+  type ScheduleTeacherItem,
+} from "@/lib/schedule-utils";
 import { cn } from "@/lib/utils";
 import type {
   AttendanceStatusType,
@@ -50,6 +63,13 @@ import type {
 interface GroupDetailClientProps {
   initialGroup: GroupDetailPayload;
   userRole: string;
+  scheduleOptions?: {
+    workStartHour: number;
+    workEndHour: number;
+    courses: ScheduleCourseItem[];
+    teachers: ScheduleTeacherItem[];
+    rooms: ScheduleRoomItem[];
+  };
 }
 
 const ATTENDANCE_OPTIONS: {
@@ -94,6 +114,7 @@ function buildDraftMap(group: GroupDetailPayload) {
 export function GroupDetailClient({
   initialGroup,
   userRole,
+  scheduleOptions,
 }: GroupDetailClientProps) {
   const router = useRouter();
   const [group, setGroup] = useState<GroupDetailPayload>(initialGroup);
@@ -106,9 +127,34 @@ export function GroupDetailClient({
     text: string;
   } | null>(null);
   const [addStudentOpen, setAddStudentOpen] = useState(false);
+  const [editGroupOpen, setEditGroupOpen] = useState(false);
+  const [deleteGroupOpen, setDeleteGroupOpen] = useState(false);
+  const [deletingGroup, setDeletingGroup] = useState(false);
 
   const canManageStudents = userRole !== "TEACHER";
   const todayStr = getTashkentTodayStr();
+
+  const handleDeleteGroup = async () => {
+    setDeletingGroup(true);
+    try {
+      const res = await fetch(`/api/groups/${group.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Guruhni o'chirishda xatolik");
+        return;
+      }
+      toast.success(data.message || "Guruh o'chirildi");
+      setDeleteGroupOpen(false);
+      router.push("/groups");
+      router.refresh();
+    } catch {
+      toast.error("Server bilan aloqa uzildi");
+    } finally {
+      setDeletingGroup(false);
+    }
+  };
 
   const reloadForDate = async (dateStr: string) => {
     setLoadingDate(true);
@@ -255,14 +301,34 @@ export function GroupDetailClient({
         </div>
 
         {canManageStudents && (
-          <Button
-            onClick={() => setAddStudentOpen(true)}
-            variant="outline"
-            className="h-9 gap-1.5"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Guruhga o&apos;quvchi qo&apos;shish</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {scheduleOptions && (
+              <Button
+                onClick={() => setEditGroupOpen(true)}
+                variant="outline"
+                className="h-9 gap-1.5"
+              >
+                <Pencil className="h-4 w-4" />
+                <span>Tahrirlash</span>
+              </Button>
+            )}
+            <Button
+              onClick={() => setDeleteGroupOpen(true)}
+              variant="outline"
+              className="h-9 gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>O&apos;chirish</span>
+            </Button>
+            <Button
+              onClick={() => setAddStudentOpen(true)}
+              variant="outline"
+              className="h-9 gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Guruhga o&apos;quvchi qo&apos;shish</span>
+            </Button>
+          </div>
         )}
       </div>
 
@@ -546,6 +612,70 @@ export function GroupDetailClient({
         group={group}
         onAdded={() => reloadForDate(selectedDate)}
       />
+
+      {scheduleOptions && (
+        <CreateGroupModal
+          open={editGroupOpen}
+          onOpenChange={setEditGroupOpen}
+          branchId={group.branchId}
+          branchName={group.branchName}
+          workStartHour={scheduleOptions.workStartHour}
+          workEndHour={scheduleOptions.workEndHour}
+          courses={scheduleOptions.courses}
+          teachers={scheduleOptions.teachers}
+          rooms={scheduleOptions.rooms}
+          group={{
+            id: group.id,
+            name: group.name,
+            courseId: group.courseId,
+            teacherId: group.teacherId,
+            roomId: group.roomId,
+            daysOfWeek: group.daysOfWeek,
+            startTime: group.startTime,
+            endTime: group.endTime,
+          }}
+          onCreated={() => {
+            reloadForDate(selectedDate);
+            router.refresh();
+          }}
+        />
+      )}
+
+      <Dialog open={deleteGroupOpen} onOpenChange={setDeleteGroupOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Guruhni o&apos;chirish / arxivlash</DialogTitle>
+            <DialogDescription>
+              <strong>{group.name}</strong> guruhini o&apos;chirmoqchimisiz? Agar guruhda davomat yoki to&apos;lov tarixi mavjud bo&apos;lsa, tarix saqlanishi uchun guruh arxivlanadi.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeleteGroupOpen(false)}
+              disabled={deletingGroup}
+            >
+              Bekor qilish
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteGroup}
+              disabled={deletingGroup}
+            >
+              {deletingGroup ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  Bajarilmoqda...
+                </>
+              ) : (
+                "Tasdiqlash"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -595,7 +725,11 @@ function AddStudentToGroupForm({
   const [studentId, setStudentId] = useState(
     group.availableStudents[0]?.id || ""
   );
+  const [pricingMode, setPricingMode] = useState<PricingMode>("standard");
   const [discountPercent, setDiscountPercent] = useState("0");
+  const [customMonthlyPrice, setCustomMonthlyPrice] = useState(
+    String(group.coursePrice)
+  );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -617,8 +751,20 @@ function AddStudentToGroupForm({
     }
 
     const discount = Number(discountPercent);
-    if (!Number.isFinite(discount) || discount < 0 || discount > 100) {
+    if (
+      pricingMode === "discount" &&
+      (!Number.isFinite(discount) || discount < 0 || discount > 100)
+    ) {
       setError("Chegirma 0% dan 100% gacha bo'lishi kerak");
+      return;
+    }
+
+    const customPriceNum = Number(customMonthlyPrice);
+    if (
+      pricingMode === "custom" &&
+      (!Number.isFinite(customPriceNum) || customPriceNum <= 0)
+    ) {
+      setError("Maxsus oylik narx 0 dan katta bo'lishi kerak");
       return;
     }
 
@@ -629,7 +775,10 @@ function AddStudentToGroupForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           groupId: group.id,
-          discountPercent: Math.trunc(discount),
+          discountPercent:
+            pricingMode === "discount" ? Math.trunc(discount) : 0,
+          customMonthlyPrice:
+            pricingMode === "custom" ? customPriceNum : null,
         }),
       });
       const data = await res.json();
@@ -695,28 +844,16 @@ function AddStudentToGroupForm({
         </Select>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="group-enroll-discount">Chegirma (%)</Label>
-        <Input
-          id="group-enroll-discount"
-          type="number"
-          min={0}
-          max={100}
-          value={discountPercent}
-          onChange={(e) => setDiscountPercent(e.target.value)}
-        />
-        <p className="text-xs text-muted-foreground">
-          1 dars narxi:{" "}
-          <strong className="text-foreground">
-            {formatMoney(
-              group.baseLessonPrice *
-                ((100 -
-                  Math.min(100, Math.max(0, Number(discountPercent) || 0))) /
-                  100)
-            )}
-          </strong>
-        </p>
-      </div>
+      <EnrollmentPricingPicker
+        coursePrice={group.coursePrice}
+        lessonsPerMonth={group.lessonsPerMonth}
+        mode={pricingMode}
+        onModeChange={setPricingMode}
+        discountPercent={discountPercent}
+        onDiscountChange={setDiscountPercent}
+        customMonthlyPrice={customMonthlyPrice}
+        onCustomMonthlyPriceChange={setCustomMonthlyPrice}
+      />
 
       {error && (
         <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">

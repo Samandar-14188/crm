@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { getCurrentTenant, getCurrentUser } from "@/lib/auth";
 import { getGroupDetailData } from "@/lib/group-detail";
+import { getScheduleData } from "@/lib/schedule";
 import { GroupDetailClient } from "@/components/groups/group-detail-client";
 
 export default function GroupDetailPage({
@@ -57,11 +58,27 @@ async function GroupDetailContent({
     );
   }
 
+  const schedule =
+    user.role !== "TEACHER"
+      ? await getScheduleData(tenant.id, group.branchId)
+      : null;
+
   return (
     <GroupDetailClient
       key={`${group.id}-${group.date}`}
       initialGroup={group}
       userRole={user.role}
+      scheduleOptions={
+        schedule
+          ? {
+              workStartHour: schedule.workStartHour,
+              workEndHour: schedule.workEndHour,
+              courses: schedule.courses,
+              teachers: schedule.teachers,
+              rooms: schedule.rooms,
+            }
+          : undefined
+      }
     />
   );
 }

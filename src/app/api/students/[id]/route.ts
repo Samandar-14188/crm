@@ -45,13 +45,16 @@ export async function GET(
           select: {
             id: true,
             discountPercent: true,
+            customMonthlyPrice: true,
             group: {
               select: {
                 id: true,
                 name: true,
                 startTime: true,
                 endTime: true,
-                course: { select: { name: true, price: true } },
+                course: {
+                  select: { name: true, price: true, lessonsPerMonth: true },
+                },
                 teacher: { select: { fullName: true } },
               },
             },
@@ -108,10 +111,14 @@ export async function GET(
         enrollments: student.enrollments.map((e) => ({
           id: e.id,
           discountPercent: e.discountPercent,
+          customMonthlyPrice: e.customMonthlyPrice
+            ? Number(e.customMonthlyPrice)
+            : null,
           groupId: e.group.id,
           groupName: e.group.name,
           courseName: e.group.course.name,
           coursePrice: Number(e.group.course.price),
+          lessonsPerMonth: e.group.course.lessonsPerMonth,
           teacherName: e.group.teacher.fullName,
           time: `${e.group.startTime}–${e.group.endTime}`,
         })),

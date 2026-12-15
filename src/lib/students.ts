@@ -9,6 +9,7 @@ export interface StudentEnrollmentItem {
   coursePrice: number;
   lessonsPerMonth: number;
   discountPercent: number;
+  customMonthlyPrice: number | null;
 }
 
 export interface StudentRow {
@@ -95,6 +96,7 @@ export async function getStudentsPageData(
           select: {
             id: true,
             discountPercent: true,
+            customMonthlyPrice: true,
             group: {
               select: {
                 id: true,
@@ -159,6 +161,9 @@ export async function getStudentsPageData(
         coursePrice: Number(e.group.course.price),
         lessonsPerMonth: e.group.course.lessonsPerMonth,
         discountPercent: e.discountPercent,
+        customMonthlyPrice: e.customMonthlyPrice
+          ? Number(e.customMonthlyPrice)
+          : null,
       })),
     })),
     groups: groups.map((g) => ({

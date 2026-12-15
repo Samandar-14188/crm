@@ -2,15 +2,25 @@ import { Prisma } from "@prisma/client";
 
 /**
  * 1 ta dars narxini Decimal aniqligida hisoblaydi:
- * (coursePrice / lessonsPerMonth) * (100 - discountPercent) / 100
+ * Agar customMonthlyPrice berilgan bo'lsa: customMonthlyPrice / lessonsPerMonth
+ * Aks holda: (coursePrice / lessonsPerMonth) * (100 - discountPercent) / 100
  */
 export function calculateLessonCharge(
   coursePrice: Prisma.Decimal | number | string,
   lessonsPerMonth: number,
-  discountPercent: number
+  discountPercent: number,
+  customMonthlyPrice?: Prisma.Decimal | number | string | null
 ): Prisma.Decimal {
-  const price = new Prisma.Decimal(coursePrice);
   const lessons = lessonsPerMonth > 0 ? lessonsPerMonth : 1;
+
+  if (customMonthlyPrice !== null && customMonthlyPrice !== undefined) {
+    const custom = new Prisma.Decimal(customMonthlyPrice);
+    return custom
+      .div(lessons)
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+  }
+
+  const price = new Prisma.Decimal(coursePrice);
   const clampedDiscount = Math.min(100, Math.max(0, Math.trunc(discountPercent)));
 
   return price

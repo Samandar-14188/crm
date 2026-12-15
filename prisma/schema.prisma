@@ -204,13 +204,14 @@ model Student {
 }
 
 model Enrollment {
-  id              String   @id @default(cuid())
-  tenantId        String
-  studentId       String
-  groupId         String
-  discountPercent Int      @default(0)
-  joinedAt        DateTime @default(now())
-  isActive        Boolean  @default(true)
+  id                 String   @id @default(cuid())
+  tenantId           String
+  studentId          String
+  groupId            String
+  discountPercent    Int      @default(0)
+  customMonthlyPrice Decimal? @db.Decimal(12, 2)
+  joinedAt           DateTime @default(now())
+  isActive           Boolean  @default(true)
 
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
   group   Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)

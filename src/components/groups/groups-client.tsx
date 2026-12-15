@@ -3,16 +3,42 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CalendarDays, Clock, DoorOpen, Plus, Users, UsersRound } from "lucide-react";
+import { toast } from "sonner";
+import {
+  CalendarDays,
+  Clock,
+  DoorOpen,
+  Loader2,
+  Pencil,
+  Plus,
+  Trash2,
+  Users,
+  UsersRound,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { StaggerGrid, StaggerItem } from "@/components/ui/motion";
 import { InitialsAvatar } from "@/components/initials-avatar";
-import { CreateGroupModal } from "@/components/schedule/create-group-modal";
-import { DAY_SHORT_MAP, type SchedulePayload } from "@/lib/schedule-utils";
+import {
+  CreateGroupModal,
+  type GroupModalEditData,
+} from "@/components/schedule/create-group-modal";
+import {
+  DAY_SHORT_MAP,
+  type ScheduleGroupItem,
+  type SchedulePayload,
+} from "@/lib/schedule-utils";
 import { cn } from "@/lib/utils";
 
 interface GroupsClientProps {
@@ -23,7 +49,32 @@ interface GroupsClientProps {
 export function GroupsClient({ schedule, userRole }: GroupsClientProps) {
   const router = useRouter();
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<GroupModalEditData | null>(null);
+  const [deletingGroup, setDeletingGroup] = useState<ScheduleGroupItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const canCreate = userRole !== "TEACHER";
+
+  const handleDeleteGroup = async () => {
+    if (!deletingGroup) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/groups/${deletingGroup.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error || "Guruhni o'chirishda xatolik");
+        return;
+      }
+      toast.success(data.message || "Guruh o'chirildi");
+      setDeletingGroup(null);
+      router.refresh();
+    } catch {
+      toast.error("Server bilan aloqa uzildi");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -83,16 +134,59 @@ export function GroupsClient({ schedule, userRole }: GroupsClientProps) {
                           <CardTitle className="truncate text-base font-bold text-[#0B2545] dark:text-white">
                             {group.name}
                           </CardTitle>
-                        <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-                          {group.courseName} •{" "}
-                          {group.coursePrice.toLocaleString("uz-UZ")} so&apos;m/oy
-                        </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                            {group.courseName} •{" "}
+                            {group.coursePrice.toLocaleString("uz-UZ")} so&apos;m/oy
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Badge variant="outline" className="gap-1 tabular-nums">
+                            <Users className="h-3 w-3" />
+                            {group.studentsCount}/{group.roomCapacity}
+                          </Badge>
+                          {canCreate && (
+                            <>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                title="Guruhni tahrirlash"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setEditingGroup({
+                                    id: group.id,
+                                    name: group.name,
+                                    courseId: group.courseId,
+                                    teacherId: group.teacherId,
+                                    roomId: group.roomId,
+                                    daysOfWeek: group.daysOfWeek,
+                                    startTime: group.startTime,
+                                    endTime: group.endTime,
+                                  });
+                                }}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                                title="Guruhni o'chirish / arxivlash"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setDeletingGroup(group);
+                                }}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                      <Badge variant="outline" className="gap-1 shrink-0 tabular-nums">
-                        <Users className="h-3 w-3" />
-                        {group.studentsCount}/{group.roomCapacity}
-                      </Badge>
-                    </div>
                   </CardHeader>
                   <CardContent className="space-y-3 pt-2 text-sm">
                     {/* Capacity progress bar */}
@@ -147,8 +241,13 @@ export function GroupsClient({ schedule, userRole }: GroupsClientProps) {
       )}
 
       <CreateGroupModal
-        open={createOpen}
-        onOpenChange={setCreateOpen}
+        open={createOpen || Boolean(editingGroup)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCreateOpen(false);
+            setEditingGroup(null);
+          }
+        }}
         branchId={schedule.branchId}
         branchName={schedule.branchName}
         workStartHour={schedule.workStartHour}
@@ -156,8 +255,49 @@ export function GroupsClient({ schedule, userRole }: GroupsClientProps) {
         courses={schedule.courses}
         teachers={schedule.teachers}
         rooms={schedule.rooms}
+        group={editingGroup}
         onCreated={() => router.refresh()}
       />
+
+      <Dialog
+        open={Boolean(deletingGroup)}
+        onOpenChange={(open) => !open && setDeletingGroup(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Guruhni o&apos;chirish / arxivlash</DialogTitle>
+            <DialogDescription>
+              <strong>{deletingGroup?.name}</strong> guruhini o&apos;chirmoqchimisiz?
+              Agar guruhda davomat yoki to&apos;lov tarixi mavjud bo&apos;lsa, ma&apos;lumotlar saqlanib qolishi uchun guruh arxivlanadi.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeletingGroup(null)}
+              disabled={deleting}
+            >
+              Bekor qilish
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleDeleteGroup}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  Bajarilmoqda...
+                </>
+              ) : (
+                "Tasdiqlash"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

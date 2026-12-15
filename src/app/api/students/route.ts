@@ -103,9 +103,25 @@ export async function POST(request: Request) {
       : "ACTIVE";
 
     const rawDiscount = Number(body?.discountPercent ?? 0);
-    const discountPercent = Number.isFinite(rawDiscount)
+    let discountPercent = Number.isFinite(rawDiscount)
       ? Math.min(100, Math.max(0, Math.trunc(rawDiscount)))
       : 0;
+    let customMonthlyPrice: Prisma.Decimal | null = null;
+    if (
+      body?.customMonthlyPrice !== undefined &&
+      body?.customMonthlyPrice !== null &&
+      body?.customMonthlyPrice !== ""
+    ) {
+      const customNum = Number(body.customMonthlyPrice);
+      if (!Number.isFinite(customNum) || customNum <= 0) {
+        return NextResponse.json(
+          { error: "Maxsus oylik narx 0 dan katta bo'lishi kerak" },
+          { status: 400 }
+        );
+      }
+      customMonthlyPrice = new Prisma.Decimal(customNum).toDecimalPlaces(2);
+      discountPercent = 0;
+    }
 
     if (!fullName || !phone || !branchId) {
       return NextResponse.json(
@@ -200,6 +216,7 @@ export async function POST(request: Request) {
             studentId: created.id,
             groupId: validGroupId,
             discountPercent,
+            customMonthlyPrice,
             isActive: true,
           },
         });

@@ -131,6 +131,7 @@ export async function POST(
               select: {
                 studentId: true,
                 discountPercent: true,
+                customMonthlyPrice: true,
                 student: {
                   select: {
                     fullName: true,
@@ -252,7 +253,8 @@ export async function POST(
           const chargeAmount = calculateLessonCharge(
             group.course.price,
             group.course.lessonsPerMonth,
-            enrollment.discountPercent
+            enrollment.discountPercent,
+            enrollment.customMonthlyPrice
           );
 
           if (chargeAmount.gt(0)) {
