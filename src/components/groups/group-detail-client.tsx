@@ -527,11 +527,19 @@ export function GroupDetailClient({
                           <p className="font-medium truncate">
                             {student.fullName}
                           </p>
-                          {student.discountPercent > 0 && (
-                            <Badge variant="secondary" className="text-[10px]">
-                              Chegirma -{student.discountPercent}%
+                          {student.customMonthlyPrice !== null &&
+                          student.customMonthlyPrice > 0 ? (
+                            <Badge
+                              variant="outline"
+                              className="border-amber-500/40 bg-amber-500/15 text-[10px] font-semibold text-amber-800 dark:text-amber-300"
+                            >
+                              Maxsus: {formatMoney(student.customMonthlyPrice)}
                             </Badge>
-                          )}
+                          ) : student.discountPercent > 0 ? (
+                            <Badge variant="secondary" className="text-[10px]">
+                              -{student.discountPercent}%
+                            </Badge>
+                          ) : null}
                           {student.isChargedForDate && (
                             <Badge
                               variant="outline"

@@ -361,13 +361,19 @@ export function StudentProfileDrawer({
                                     <Clock className="h-3 w-3" />
                                     {enr.time}
                                   </span>
-                                  <Badge variant="secondary" className="text-[10px]">
-                                    {enr.customMonthlyPrice !== null
-                                      ? `Maxsus: ${formatMoney(enr.customMonthlyPrice)}`
-                                      : enr.discountPercent > 0
-                                        ? `Chegirma: ${enr.discountPercent}%`
-                                        : `Standart: ${formatMoney(enr.coursePrice)}`}
-                                  </Badge>
+                                  {enr.customMonthlyPrice !== null &&
+                                  enr.customMonthlyPrice > 0 ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="border-amber-500/40 bg-amber-500/15 text-[10px] font-semibold text-amber-800 dark:text-amber-300"
+                                    >
+                                      Maxsus: {formatMoney(enr.customMonthlyPrice)}
+                                    </Badge>
+                                  ) : enr.discountPercent > 0 ? (
+                                    <Badge variant="secondary" className="text-[10px]">
+                                      -{enr.discountPercent}%
+                                    </Badge>
+                                  ) : null}
                                 </div>
                               </div>
                               {canManage && (

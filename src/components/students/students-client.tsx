@@ -485,11 +485,16 @@ export function StudentsClient({
                                   className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border bg-secondary/70 px-2 py-0.5 text-[11px] font-medium hover:bg-secondary"
                                 >
                                   <span>{enr.groupName}</span>
-                                  {enr.discountPercent > 0 && (
+                                  {enr.customMonthlyPrice !== null &&
+                                  enr.customMonthlyPrice > 0 ? (
+                                    <span className="rounded border border-amber-500/30 bg-amber-500/15 px-1.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                                      {formatMoney(enr.customMonthlyPrice)}
+                                    </span>
+                                  ) : enr.discountPercent > 0 ? (
                                     <span className="rounded bg-primary/15 px-1 text-[10px] text-primary">
                                       -{enr.discountPercent}%
                                     </span>
-                                  )}
+                                  ) : null}
                                 </Link>
                               ))}
                             </div>
@@ -521,6 +526,11 @@ export function StudentsClient({
                         <td className="px-3 py-3 whitespace-nowrap">
                           {canManage ? (
                             <Select
+                              items={[
+                                { value: "ACTIVE", label: "● Faol" },
+                                { value: "FROZEN", label: "● Muzlatilgan" },
+                                { value: "ARCHIVED", label: "● Arxiv" },
+                              ]}
                               value={student.status}
                               disabled={updatingStatusId === student.id}
                               onValueChange={(val) => {

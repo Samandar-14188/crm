@@ -14,6 +14,7 @@ export interface GroupDetailStudentItem {
   balance: number;
   studentStatus: "ACTIVE" | "FROZEN" | "ARCHIVED";
   discountPercent: number;
+  customMonthlyPrice: number | null;
   lessonPrice: number;
   attendanceStatus: AttendanceStatusType | null;
   attendanceNote: string | null;
@@ -196,6 +197,9 @@ export async function getGroupDetailData(
         balance: Number(e.student.balance),
         studentStatus: e.student.status,
         discountPercent: e.discountPercent,
+        customMonthlyPrice: e.customMonthlyPrice
+          ? Number(e.customMonthlyPrice)
+          : null,
         lessonPrice,
         attendanceStatus: att?.status ?? null,
         attendanceNote: att?.note ?? null,
